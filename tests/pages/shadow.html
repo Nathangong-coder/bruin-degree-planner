@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>Shadow DOM and checkboxes</title><div id="host"></div><button id="go">Enroll</button><div id="late"></div>
+<script>const r=document.getElementById("host").attachShadow({mode:"open"});r.innerHTML=`<h3>Economics (ECON) 102 - Macroeconomic Theory</h3>
+<div class="row" id="a"><input type="checkbox" id="ca"><span>Dis 1D</span> <span>Open</span> <div><p>M</p></div><div><p>9am<wbr> -9:50am</p></div><span>Dodd Hall 167</span></div>
+<div class="row" id="b"><input type="checkbox" id="cb"><span>Dis 1F</span> <span>Open</span> <div><p>M</p></div><div><p>5pm<wbr> -5:50pm</p></div><span>Bunche Hall 3178</span></div>`;
+setTimeout(()=>late.innerHTML='<div class="card"><b>PSYCH 10</b> Lecture 1 <div>Tuesday and Thursday 4:30 PM – 5:45 PM</div></div>',900)</script>
