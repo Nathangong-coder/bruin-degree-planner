@@ -83,6 +83,7 @@
     let n = el;
     for (let i = 0; n && n.nodeType === 1 && i < 6; i++, n = up(n)) {
       const t = textOf(n, 700); if (t.length > 600) return "";
+      if (C.parseMeetings(t).length > 1) return ""; // now it covers other classes too
       const m = t.match(/\b(Lec(?:ture)?|Dis(?:cussion)?|Lab(?:oratory)?|Sem(?:inar)?|Tut(?:orial)?|Rec(?:itation)?)\b\.?\s*(\d{1,3}[A-Z]?)?\b/i);
       if (m) return m[1].slice(0, 3).replace(/^./, x => x.toUpperCase()) + (m[2] ? " " + m[2] : "");
     }

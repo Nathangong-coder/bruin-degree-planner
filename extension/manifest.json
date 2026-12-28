@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Class Clash",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Warns you when a class on your registration page overlaps your schedule, backup plans, clubs or work.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "activeTab", "scripting", "contextMenus"],

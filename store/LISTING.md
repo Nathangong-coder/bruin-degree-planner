@@ -22,7 +22,7 @@ Your schedule stays in your browser. There's no account and no tracking.
 **Category:** Education
 **Language:** English
 **Icon:** `extension/icons/128.png`
-**Screenshots:** `store/screenshot-1-warnings.png`, `store/screenshot-2-schedule.png`
+**Screenshots:** the four `store/screenshot-*.png` files, in order
 **Small promo tile:** `store/promo-440x280.png`
 
 ## Privacy tab

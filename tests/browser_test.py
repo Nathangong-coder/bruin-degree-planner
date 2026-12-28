@@ -34,7 +34,7 @@ try:
         tid = w.evaluate("async()=>(await chrome.tabs.query({})).find(t=>t.url?.includes('table.html')).id")
         p2 = c.new_page(); p2.on('pageerror', lambda e: errs.append(str(e))); p2.set_viewport_size({'width': 380, 'height': 1000}); p2.goto(f'chrome-extension://{xid}/popup.html?tab={tid}'); time.sleep(.8)
         ok('popup counts clashes', '3 sections conflict' in p2.inner_text('#pm'))
-        p2.click('#imp'); time.sleep(.5); ok('import finds classes', p2.locator('#il li').count() == 4 and p2.input_value('#n0') == 'MATH 115A')
+        p2.click('#imp'); time.sleep(.5); ok('import finds classes', p2.locator('#il li').count() == 4 and p2.input_value('#n0') == 'MATH 115A'); ok('only the lab is called a lab', [p2.input_value(f'#n{i}') for i in range(4)] == ['MATH 115A', 'HIST 20', 'CHEM 14A Lab', 'MATH 32B'])
         if shots: p2.screenshot(path=shots + '/popup.png')
         for i in (0, 2, 3): p2.uncheck(f'#c{i}')
         p2.select_option('#ito', label='Backup plan'); p2.click('#iadd'); time.sleep(.3); ok('import adds class', 'HIST 20' in p2.inner_text('#lists'))
