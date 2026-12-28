@@ -16,7 +16,7 @@ Staggr has one purpose: to warn students when a class shown on their registratio
 
 **activeTab justification**
 
-When the student clicks the extension or its right-click option, activeTab lets it read the class days and times on the page they're viewing. It uses them to find conflicts and to add classes the student picks. It has no access to the page until the student acts.
+When the student clicks the extension or its right-click option, activeTab lets it read the class days and times on the page they're viewing. It uses them to find conflicts and to add the student's classes to their saved schedule. It has no access to the page until the student acts.
 
 **contextMenus justification**
 
@@ -28,7 +28,7 @@ Runs the extension's own packaged scripts on the page to find class times and sh
 
 **storage justification**
 
-Saves the classes, backup plans, weekly commitments and terms the student enters, so they can be compared with class times later. Everything stays in the student's browser.
+Saves the classes, backup plans, weekly commitments and terms the student enters or the extension reads from their class planner, so they can be compared with class times later. Everything stays in the student's browser.
 
 **Host permission justification (only if asked)**
 
@@ -49,18 +49,18 @@ https://nathangong-coder.github.io/bruin-degree-planner/staggr-privacy.html
 ```
 Staggr warns you before you register for a class that overlaps your schedule.
 
-Add the classes you're registered for, your current plan, your backup plans, and anything outside class, like clubs or work. On your school's registration page, Staggr marks the sections that conflict and warns you again when you press Add or Enroll.
+At UCLA, Staggr reads your MyUCLA Class Planner and fills in your current and planned classes. At other schools, add them from your schedule page. Then add backup plans and anything outside class, like clubs or work. On your school's registration page, Staggr marks the sections that conflict and warns you again when you press Add or Enroll.
 
 WHAT IT DOES
 • Checks lectures, discussions and labs
-• Compares against your registered classes, current plan and backup plans
+• Compares against your current classes, planned classes and backup plans
 • Includes clubs, jobs and practice, typed in or imported from a calendar file
 • Keeps a separate schedule for each term
 • Lets you select any class time on a page and right-click to check it
 
 HOW TO START
-1. Open your schedule on your school's site and click Staggr.
-2. Choose "Add classes from this page", or type one in, like MATH 32B MWF 9:00-9:50 AM.
+1. Open your schedule on your school's site and click Staggr. MyUCLA's Class Planner fills in by itself.
+2. Anywhere else, choose "Add classes from this page", or type one in, like MATH 32B MWF 9:00-9:50 AM.
 3. On your registration page, turn on "Check this site automatically".
 
 GOOD TO KNOW

@@ -24,7 +24,7 @@ try:
         g.check('[data-q=vi]'); g.click('#darsgo'); g.wait_for_timeout(300); t = g.inner_text('#bd'); ok('plan built', 'Econ 103 + 103L' in t and 'Econ 168' in t and 'Mgmt 1A' in t)
         ok('no name kept', 'DOE' not in g.evaluate('JSON.stringify(localStorage)'))
         g.click('#ed summary'); g.fill('#en', 'CS 31'); g.check('.edys input[value="1"]'); g.fill('#es', '18:00'); g.fill('#ee', '19:50'); g.click('#ea'); ok('club clash', 'Clash: CS 31, Chess club' in g.inner_text('#wkn'))
-        ok('priority list', 'Required, flexible timing' in g.inner_text('#ord')); g.reload(); g.wait_for_timeout(500); ok('survives reload', 'Chess club' in g.inner_text('#wkn'))
+        ok('priority on the map', 'Required, flexible timing' in g.inner_text('#lg2') and g.locator('#bd .c.k2').count() == 2); g.reload(); g.wait_for_timeout(500); ok('survives reload', 'Chess club' in g.inner_text('#wkn'))
         g.click('nav a[href="#records"]'); g.wait_for_timeout(200); ok('notes locked', g.is_visible('#lock') and not g.is_visible('#open') and g.locator('.d').count() == 0)
         g.fill('#pw', 'wrong'); g.click('#lf button'); g.wait_for_timeout(1500); ok('wrong passcode refused', "didn't work" in g.inner_text('#lm'))
         f = R + '/private/passcode.txt'
@@ -35,9 +35,19 @@ try:
         h = page(); h.set_input_files('#df', T + '/trans.pdf'); h.wait_for_timeout(1500); ok('transcript PDF', h.input_value('#tk1') == 'MATH 32A, A\nPSYCH 10, A-')
         h.fill('#mj', 'Psychology B.A.'); h.click('#mja'); h.fill('#rq-0', 'Required: Psychology 10, 100A, 100B, and two courses from Psychology 110, 115, 120A.'); h.click('#darsgo'); h.wait_for_timeout(200); t = h.inner_text('#bd'); ok('any major from pasted rules', 'Psych 100A' in t and '1 of 2' in t and 'Psych 10\n' not in t)
         k = page(); k.fill('#mj', 'Applied Mathematics B.S.'); k.click('#mja'); k.click('#darsgo'); k.wait_for_timeout(200); ok('built-in major', 'Math 142' in k.inner_text('#bd'))
-        s = page(390); s.click('#sample'); s.wait_for_timeout(200); ok('example loads', s.is_visible('#ban') and 'Example' in s.inner_text('#ttl') and 'Clash' in s.inner_text('#wkn'))
-        w = []
-        for v in ('dashboard', 'records', 'profile', 'check-in'): s.evaluate(f"location.hash='{v}'"); s.wait_for_timeout(120); w.append(s.evaluate('document.documentElement.scrollWidth'))
+        s = page(390); s.click('#sample'); s.wait_for_timeout(200); ok('plan fits a phone', s.evaluate('document.documentElement.scrollWidth') <= 390); ok('example loads', s.is_visible('#ban') and 'Example' in s.inner_text('#ttl') and 'Clash: Com Sci 31, Finance club' in s.inner_text('#wkn'))
+        # sections: older times become real sections, suggestions fill both schedules, enrolled ones stay put
+        v = page(); v.click('#sample'); v.wait_for_timeout(200); sel = lambda k: v.eval_on_selector(k, 'e=>e.selectedOptions[0].textContent')
+        ok('old times matched to sections', sel('#l-m32b-0').startswith('Lec 1') and sel('#l-cs31-0').startswith('Lec 2')); ok('old times not drawn twice', v.locator('.ev', has_text='Math 32B').count() == 3)
+        v.click('#sug'); v.wait_for_timeout(200); ok('first choice avoids the club', 'No clashes' in v.inner_text('#wkn') and v.locator('#cls select[data-d]').count() == 4 and all(v.locator('#cls select[data-d]').evaluate_all('a=>a.map(x=>!!x.value)')))
+        first = v.input_value('#l-m32b-0'); v.locator('[data-keep=m32b]').check(); v.click('#sug'); v.wait_for_timeout(200); v.click('#tb-1'); v.wait_for_timeout(100)
+        ok('enrolled section kept in the backup', v.input_value('#l-m32b-0') == first and v.is_checked('[data-keep=m32b]')); ok('backup is different', v.input_value('#l-cs31-0') not in ('', '187093200'))
+        v.select_option('#l-p1a-0', index=1); v.wait_for_timeout(100); ok('choosing a lecture fills its discussion', v.input_value('#cls select[data-d=p1a]') != ''); v.click('#undo'); v.wait_for_timeout(100)
+        v.click('[data-q="3"]'); v.wait_for_timeout(100); ok('another quarter opens below', 'Fall 2027' in v.inner_text('#qh') and 'Math 115A' in v.inner_text('#cls') and not v.is_visible('#wk'))
+        v.click('[data-lv="1"]'); ok('legend highlights', v.locator('#bd.f .c.hit').count() == 8); v.click('[data-q="0"]'); v.click('#cio'); v.select_option('#ci-e102', 'A'); v.click('#cis'); v.wait_for_timeout(100); v.click('#cix'); ok('check-in marks it done', v.locator('#bd .c.done').count() == 1)
+        v.close(); w = []
+        for v in ('records', 'profile', 'check-in'): s.evaluate(f"location.hash='{v}'"); s.wait_for_timeout(120); w.append(s.evaluate('document.documentElement.scrollWidth'))
+        ok('old check-in link opens the dialog', s.is_visible('#cid')); s.click('#cix')
         ok('fits a phone ' + str(w), max(w) <= 390); s.click('#bans'); s.wait_for_timeout(100); ok('setup fits a phone', s.evaluate('document.documentElement.scrollWidth') <= 390)
         if shots:
             s.screenshot(path=shots + '/setup_m.png'); e = page(); e.click('#sample'); e.wait_for_timeout(200); e.screenshot(path=shots + '/example.png', full_page=True); e.click('nav a[href="#profile"]'); e.screenshot(path=shots + '/profile.png', full_page=True)

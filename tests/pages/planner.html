@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><title>Page laid out like the MyUCLA Class Planner</title>
+<!-- Made-up schedule. ?v=table (default), div or shadow changes the markup, not what a student sees. ?drop=1 drops Physics. -->
+<style>body{font:14px sans-serif}table,.t{width:900px;border-collapse:collapse}td,th{text-align:left;padding:6px;vertical-align:top}.r{display:flex}.r>div{width:120px}.hide-above-small{display:none}</style>
+<label>Term <select id="term"><option>Spring 2027</option><option selected>Winter 2027</option></select></label>
+<div id="host"></div>
+<script>
+const q = new URLSearchParams(location.search), v = q.get("v") || "table";
+if (q.get("term")) { const o = document.createElement("option"); o.textContent = q.get("term"); o.selected = true; term.append(o); }
+const W = [
+  ["Mathematics", "33A - Linear Algebra and Applications", "Thursday, March 18 - 9am-12pm", [
+    ["Lec 1", "Enrolled: 2 of 210 Left", "MWF", "9am-9:50am", "Renee and David Kaplan Hall A51", "4.0", "Lopez, A."],
+    ["Dis 1A", "Enrolled: 0 of 3 Taken", "T", "9am-9:50am", "Mathematical Sciences 5137", "0.0", "Tran, B."]]],
+  ["Physics", "1B - Physics for Scientists and Engineers: Oscillations", "Tuesday, March 16 - 3pm-6pm", [
+    ["Lec 1", "Enrolled Class Full (178)", "TR", "10am-11:50am", "Kinsey Science Teaching Pavilion 1220B", "5.0", "Ito, C."],
+    ["Dis 1A", "Enrolled Class Full (46)", "M", "8am-8:50am", "Physics and Astronomy Building 2434", "0.0", "Ruiz, D."]]],
+  ["Computer Science", "31 - Introduction to Computer Science I", "Saturday, March 13 - 3pm-6pm", [
+    ["Lec 1", "Waitlisted: 18 of 20 Taken", "TR", "4pm-5:50pm", "Haines Hall 39", "4.0", "Shah, E."],
+    ["Dis 1D", "Waitlisted: 4 of 5 Taken", "F", "12pm-1:50pm", "Public Affairs Building 1222", "0.0", "Kim, F."]]],
+  ["Mathematics", "115A - Linear Algebra", "Friday, March 19 - 11:30am-2:30pm", [
+    ["Lec 1", "Open: 90 of 160 Left", "MWF", "9am-9:50am", "Physics and Astronomy Building 1425", "5.0", "Park, G."],
+    ["Dis 1B", "Open: 23 of 40 Left", "TR", "1pm-1:50pm", "Mathematical Sciences 6229", "0.0", "Diaz, H."]]],
+  ["Statistics", "M12 - Climate Modeling", "None listed", [["Lec 1", "Enrolled: 5 of 60 Left", "Not scheduled", "", "Online - Asynchronous", "4.0", "The Staff"]]]
+].filter(c => !(q.get("drop") && c[0] === "Physics"));
+const days = d => `<button data-content="days">${d}</button>`, time = t => t.replace("-", "<wbr>-");
+const row = r => v === "table"
+  ? `<tr class="row"><td><a href="#"><i></i></a></td><td><a href="#">${r[0]}</a></td><td><i></i> ${r[1].replace(" of ", " of<br>")}</td><td><button aria-label="Class warning"></button></td><td>${days(r[2])}</td><td>${time(r[3])}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td></tr>`
+  : `<div class="r row"><div><p class="hide-small"><a href="#">${r[0]}</a></p><div class="hide-above-small">${r[0]} <span></span></div></div><div><p>${r[1]}</p></div><div><p>${days(r[2])}</p></div><div><p class="hide-above-small">${days(r[2])}</p><p>${time(r[3])}</p></div><div><p>${r[4]}</p></div><div>${r[5]}</div><div>${r[6]}</div></div>`;
+const head = v === "table" ? `<tr><th>Change</th><th>Section</th><th>Status</th><th>Info</th><th>Days</th><th>Time</th><th>Location</th><th>Units</th><th>Instructor</th></tr>` : `<div class="r"><div>Section</div><div>Status</div><div>Days</div><div>Time</div><div>Location</div><div>Units</div><div>Instructor</div></div>`;
+const html = W.map((c, i) => `<div class="course"><h3><a href="#">Class ${i + 1}: ${c[0]}</a></h3><h4><a href="#">${c[1]}</a></h4><p><b>Final Exam:</b> ${c[2]}<br>Check back on 03/01/2027 (Monday of 9th week) for final exam location</p>${v === "table" ? `<table><tbody>${head}${c[3].map(row).join("")}</tbody></table>` : `<div class="t">${head}${c[3].map(row).join("")}</div>`}<hr></div>`).join("");
+const at = v === "shadow" ? host.attachShadow({ mode: "open" }) : host;
+// the real page fills in after load
+setTimeout(() => at.innerHTML = html + `<p>Need help? The advising office is open Mon-Fri 9am-5pm.</p>`, 300);
+</script>

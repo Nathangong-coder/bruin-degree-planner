@@ -1,6 +1,9 @@
 // Reads class meeting times out of plain text and compares them. No browser APIs in here.
 (() => {
-  if (globalThis.ClashCore) return;
+  // A page can still hold scripts from before an update, so a new version replaces them.
+  const V = "1.3.0";
+  if (globalThis.ClashCore?.V === V) return;
+  globalThis.ClashScan = globalThis.ClashUCLA = globalThis.ClashPage = undefined;
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   const WORD = "(?:Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:nesday|s)?|Thu(?:r(?:s(?:day)?)?)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)s?";
@@ -42,6 +45,7 @@
     }
     // Compact codes are capitals in real listings. Lowercase "m" or "s" is just prose.
     if (!/^[A-Z]/.test(s)) return null;
+    if (/^T\s+T$/.test(s)) return [1]; // UCLA prints the day twice, once for phones. It's Tuesday, not Tue/Thu.
     const out = new Set();
     let i = 0;
     while (i < s.length) {
@@ -122,13 +126,13 @@
 
   // "MATH 32B", "Com Sci 31", "CS-101A"
   const COURSE = /\b([A-Z][A-Za-z&]{1,9}(?:[ .-][A-Z][A-Za-z&]{0,9}){0,2})[ -]?((?:[A-Z]{1,2})?\d{1,4}[A-Z]{0,3})\b/g;
-  const NOT = /^(Enrolled|Enrollment|Seats?|Left|Taken|Available|Remaining|Capacity|Waitlist(?:ed)?|Wait|Closed|Status|Credits?|Cr|Online|Floor|Building|Lec|Lecture|Dis|Discussion|Lab|Sem|Seminar|Sec|Section|Room|Rm|Class|Hall|Bldg|Building|Units?|Page|Week|Session|Full|Open|Tut|Spots?|Of|Fall|Winter|Spring|Summer|Term|CRN|(?:Mon|Tues?|Wednes|Wed|Thur?s?|Fri|Satur|Sat|Sun)(?:days?)?|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|MWF|TR|MW|TTh|TuTh|AM|PM)$/i;
-  function courseIn(text) {
+  const NOT = /^(Enrolled|Enrollment|Seats?|Left|Taken|Available|Remaining|Capacity|Waitlist(?:ed)?|Wait|Closed|Status|Credits?|Cr|Online|Floor|Building|Lec|Lecture|Dis|Discussion|Lab|Sem|Seminar|Sec|Section|Room|Rm|Class|Hall|Bldg|Building|Pavilion|Auditorium|Center|Tower|Library|Units?|Page|Week|Session|Full|Open|Tut|Spots?|Of|Fall|Winter|Spring|Summer|Term|CRN|(?:Mon|Tues?|Wednes|Wed|Thur?s?|Fri|Satur|Sat|Sun)(?:days?)?|Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|MWF|TR|MW|TTh|TuTh|AM|PM)$/i;
+  function courseIn(text, capsOnly = false) {
     // "Mathematics (MATH) 32B" style
     const p = String(text).match(/\(([A-Z][A-Z& ]{1,9})\)\s*((?:[A-Z]{1,2})?\d{1,4}[A-Z]{0,3})\b/);
     if (p) return `${p[1]} ${p[2]}`;
     const all = [...String(text).matchAll(COURSE)];
-    for (const m of [...all.filter(m => m[1] === m[1].toUpperCase()), ...all]) { // MATH 32B beats Hall 39
+    for (const m of [...all.filter(m => m[1] === m[1].toUpperCase()), ...(capsOnly ? [] : all)]) { // MATH 32B beats Hall 39
       const words = m[1].split(/[ .-]/);
       while (words.length && NOT.test(words[0])) words.shift();
       if (!words.length || words.some(w => NOT.test(w)) || /^(19|20)\d\d$/.test(m[2])) continue;
@@ -139,8 +143,7 @@
   const norm = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
 
   // Compare the meetings on a page with everything saved for the active term.
-  function check(meetings, course, state) {
-    const term = state.terms.find(t => t.id === state.active);
+  function check(meetings, course, state, term = state.terms.find(t => t.id === state.active)) {
     if (!term) return [];
     const out = [];
     for (const list of term.lists) {
@@ -148,7 +151,7 @@
       for (const c of list.classes) for (const have of c.meetings) for (const m of meetings) {
         const o = overlap(m, have);
         if (!o) continue;
-        const mine = !!course && norm(course) === norm(courseIn(c.name) || c.name);
+        const mine = !!course && norm(course) === norm(c.course || courseIn(c.name) || c.name);
         if (mine && same(m, have)) continue; // it's the class you already saved
         if (!out.some(x => x.cls === c && x.list === list)) out.push({ cls: c, list, o, mine, same: same(m, have) });
       }
@@ -159,13 +162,52 @@
   const line = c => `${c.cls.name} (${c.list.name}), ${c.o.days.map(d => DAYS[d]).join("/")} ${fmt(c.o.s)}-${fmt(c.o.e)}`
     + (c.mine ? ". Same course, so fine if you're switching" : "");
 
+  // The saved term for the term a page shows. A page about another term isn't checked against this one.
+  const isTerm = n => /^(Fall|Winter|Spring|Summer)\b.*\b20\d\d$/i.test(n);
+  function termFor(state, name) {
+    const active = state.terms.find(t => t.id === state.active) || state.terms[0];
+    if (!name) return active;
+    return state.terms.find(t => norm(t.name) === norm(name)) || (isTerm(active.name) ? null : active);
+  }
+
+  // Copy what a MyUCLA planner shows into the saved term. Replaces only what an earlier read put there.
+  function sync(state, page, reset = false) {
+    if (!page?.sections.length) return { state, changed: false };
+    const next = JSON.parse(JSON.stringify(state));
+    let term = termFor(next, page.term);
+    let moved = false; // a student can still look at another term while the planner is open
+    if (!term) { term = newTerm(page.term); next.terms.push(term); moved = true; }
+    else if (page.term && !isTerm(term.name)) { term.name = page.term; moved = true; }
+    if (reset) delete term.skip;
+    const skip = new Set(term.skip || []);
+    for (const [kind, mine] of [["registered", x => x.status], ["plan", x => !x.status]]) {
+      const list = term.lists.find(l => l.kind === kind); if (!list) continue;
+      const fresh = page.sections.filter(mine).map(x => ({ id: "ucla:" + norm(x.course + x.section), src: "ucla", name: `${x.course} ${x.section}`, course: x.course, section: x.section, ...(x.status ? { status: x.status } : {}), meetings: x.meetings })).filter(x => !skip.has(x.id));
+      const names = new Set(fresh.map(x => norm(x.name)));
+      const now = [...fresh, ...list.classes.filter(c => c.src !== "ucla" && !names.has(norm(c.name)))];
+      if (JSON.stringify(now) !== JSON.stringify(list.classes)) moved = true;
+      list.classes = now;
+    }
+    if (moved) next.active = term.id;
+    return { state: next, changed: JSON.stringify(next) !== JSON.stringify(state) };
+  }
+
   const uid = () => Math.random().toString(36).slice(2, 9);
   const newTerm = name => ({ id: uid(), name, lists: [
-    { id: uid(), kind: "registered", name: "Registered", classes: [] },
+    { id: uid(), kind: "registered", name: "Current classes", classes: [] },
     { id: uid(), kind: "busy", name: "Clubs, work, other", classes: [] },
-    { id: uid(), kind: "plan", name: "Current plan", classes: [] },
+    { id: uid(), kind: "plan", name: "Planned classes", classes: [] },
     { id: uid(), kind: "backup", name: "Backup plan", classes: [] }] });
   const blank = () => { const t = newTerm("My term"); return { v: 1, active: t.id, terms: [t], sites: [] }; };
+
+  // Plans saved by older versions: new list names, and the list for clubs and work.
+  function upgrade(state) {
+    for (const t of state.terms) {
+      if (!t.lists.some(l => l.kind === "busy")) t.lists.splice(1, 0, { id: uid(), kind: "busy", name: "Clubs, work, other", classes: [] });
+      for (const l of t.lists) l.name = { Registered: "Current classes", "Current plan": "Planned classes" }[l.name] || l.name;
+    }
+    return state;
+  }
 
   // Weekly repeating events from an .ics calendar, in local time.
   function weekly(ics, now = new Date()) {
@@ -196,5 +238,5 @@
     return out;
   }
 
-  globalThis.ClashCore = { weekly, DAYS, parseMeetings, parseDays, parseRange, overlap, describe, courseIn, check, line, norm, newTerm, blank, uid, HAS_TIME, HAS_CLOCK, fmt };
+  globalThis.ClashCore = { V, weekly, DAYS, parseMeetings, parseDays, parseRange, overlap, describe, courseIn, check, line, norm, termFor, sync, upgrade, newTerm, blank, uid, HAS_TIME, HAS_CLOCK, fmt };
 })();
