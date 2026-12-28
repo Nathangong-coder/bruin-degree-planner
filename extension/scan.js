@@ -1,7 +1,7 @@
 // Finds class meetings on any page, including inside open shadow DOM. Only reads.
 (() => {
   if (globalThis.ClashScan) return;
-  const C = globalThis.ClashCore, SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|SVG|TEXTAREA|OPTION|SELECT|CLASS-CLASH)$/i;
+  const C = globalThis.ClashCore, SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|SVG|TEXTAREA|OPTION|SELECT|STAGGR-MARK)$/i;
 
   const up = n => n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.assignedSlot || n.parentNode;
 

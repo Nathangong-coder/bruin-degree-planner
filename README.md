@@ -1,4 +1,4 @@
-# Bruin degree planner and Class Clash
+# Bruin degree planner and Staggr
 
 Two student tools. Neither is affiliated with UCLA or any other school.
 
@@ -6,7 +6,7 @@ Two student tools. Neither is affiliated with UCLA or any other school.
 |---|---|
 | `docs/` | **Bruin degree planner**, a website that turns a DARS audit or transcript into a plan by quarter, in priority order. |
 | `store/` | Text and images for the Chrome Web Store listing. |
-| `extension/` | **Class Clash**, a Chrome extension for students at any school. It warns when a class overlaps your schedule. |
+| `extension/` | **Staggr**, a Chrome extension for students at any school. It warns when a class overlaps your schedule. |
 
 ## Degree planner
 
@@ -30,7 +30,7 @@ PASSCODE="a long new passcode" node tools/lock.mjs
 
 **Put it online:** in the repository, open Settings, then Pages. Choose "Deploy from a branch", pick `main` and `/docs`, and save.
 
-## Class Clash
+## Staggr
 
 **Install it**
 1. Download this repository (Code, Download ZIP) and unzip it.

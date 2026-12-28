@@ -7,7 +7,7 @@ const sync = () => queue = queue.then(async () => {
   const old = await chrome.scripting.getRegisteredContentScripts({ ids: ["clash"] });
   if (old.length) await chrome.scripting.unregisterContentScripts({ ids: ["clash"] });
   if (origins.length) await chrome.scripting.registerContentScripts([{ id: "clash", matches: origins, js: FILES, allFrames: true, runAt: "document_idle" }]);
-}).catch(e => console.warn("Class Clash:", e.message));
+}).catch(e => console.warn("Staggr:", e.message));
 
 chrome.runtime.onInstalled.addListener(() => {
   sync();
@@ -24,7 +24,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     const target = { tabId: tab.id, frameIds: [info.frameId || 0] };
     await chrome.scripting.executeScript({ target, files: FILES });
     await chrome.scripting.executeScript({ target, func: t => globalThis.ClashPage.checkText(t), args: [info.selectionText || ""] });
-  } catch (e) { console.warn("Class Clash:", e.message); }
+  } catch (e) { console.warn("Staggr:", e.message); }
 });
 
 chrome.runtime.onMessage.addListener((m, sender) => {

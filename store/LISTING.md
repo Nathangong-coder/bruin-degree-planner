@@ -6,9 +6,13 @@ The same text with copy buttons: https://nathangong-coder.github.io/bruin-degree
 
 ## Privacy practices tab
 
+**Item name (from the zip, so you don't type it)**
+
+Staggr: Class Conflict Checker
+
 **Single purpose description**
 
-Class Clash has one purpose: to warn students when a class shown on their registration page overlaps the schedule they saved in the extension.
+Staggr has one purpose: to warn students when a class shown on their registration page overlaps the schedule they saved in the extension.
 
 **activeTab justification**
 
@@ -32,7 +36,7 @@ Every school uses a different registration site, so the extension can't list the
 
 **Privacy policy link**
 
-https://nathangong-coder.github.io/bruin-degree-planner/class-clash-privacy.html
+https://nathangong-coder.github.io/bruin-degree-planner/staggr-privacy.html
 
 **Remote code:** No.
 
@@ -43,9 +47,9 @@ https://nathangong-coder.github.io/bruin-degree-planner/class-clash-privacy.html
 **Description**
 
 ```
-Class Clash warns you before you register for a class that overlaps your schedule.
+Staggr warns you before you register for a class that overlaps your schedule.
 
-Add the classes you're registered for, your current plan, your backup plans, and anything outside class, like clubs or work. On your school's registration page, Class Clash marks the sections that conflict and warns you again when you press Add or Enroll.
+Add the classes you're registered for, your current plan, your backup plans, and anything outside class, like clubs or work. On your school's registration page, Staggr marks the sections that conflict and warns you again when you press Add or Enroll.
 
 WHAT IT DOES
 • Checks lectures, discussions and labs
@@ -55,7 +59,7 @@ WHAT IT DOES
 • Lets you select any class time on a page and right-click to check it
 
 HOW TO START
-1. Open your schedule on your school's site and click Class Clash.
+1. Open your schedule on your school's site and click Staggr.
 2. Choose "Add classes from this page", or type one in, like MATH 32B MWF 9:00-9:50 AM.
 3. On your registration page, turn on "Check this site automatically".
 
@@ -67,7 +71,7 @@ GOOD TO KNOW
 PRIVACY
 Your schedule stays in your browser. There's no account, no ads and no tracking.
 
-Class Clash is a student project and isn't affiliated with any university.
+Staggr is a student project and isn't affiliated with any university.
 ```
 
 **Category:** Education

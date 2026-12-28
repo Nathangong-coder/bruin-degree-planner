@@ -8,7 +8,7 @@
   const HEAD = { registered: "Clashes with a registered class", busy: "Clashes with something outside class", plan: "Clashes with your plan", backup: "Clashes with a backup plan" };
 
   function box(css) {
-    const h = document.createElement("class-clash"), s = h.attachShadow({ mode: "open" });
+    const h = document.createElement("staggr-mark"), s = h.attachShadow({ mode: "open" });
     h.style.cssText = css; return [h, s];
   }
   const el = (tag, css, text) => { const n = document.createElement(tag); n.style.cssText = css; if (text) n.textContent = text; return n; };
@@ -56,7 +56,7 @@
   }
 
   const seen = new MutationObserver(list => {
-    const ours = n => n.nodeName === "CLASS-CLASH";
+    const ours = n => n.nodeName === "STAGGR-MARK";
     if (list.every(m => [...m.addedNodes, ...m.removedNodes].length && [...m.addedNodes, ...m.removedNodes].every(ours))) return;
     later();
   });
@@ -106,7 +106,7 @@
     const input = e.composedPath()[0];
     if (input?.matches?.("input[type=checkbox],input[type=radio]")) { if (input.checked) warn(near(input)); return; }
     const t = e.composedPath().find(n => n.nodeType === 1 && n.matches?.("button,a,[role=button],input[type=submit],input[type=button]"));
-    if (!t || t.tagName === "CLASS-CLASH") return;
+    if (!t || t.tagName === "STAGGR-MARK") return;
     const label = [t.textContent, t.value, t.title, t.getAttribute("aria-label")].filter(Boolean).join(" ");
     if (label.length < 160 && ENROLL.test(label)) warn([...near(t), ...checked()]);
   }, true);
