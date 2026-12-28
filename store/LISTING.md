@@ -1,42 +1,77 @@
 # Chrome Web Store listing
 
-Copy each part into the matching field.
+The same text with copy buttons: https://nathangong-coder.github.io/bruin-degree-planner/store-listing.html
 
 **Upload:** a zip of the `extension` folder's contents, with `manifest.json` at the top level.
 
-## Store listing tab
-**Description**
+## Privacy practices tab
 
-Class Clash warns you before you register for a class that overlaps your schedule.
+**Single purpose description**
 
-Add the classes you're registered for, your current plan, your backup plans, and anything outside class like clubs or work. On your school's registration page, Class Clash marks every section that conflicts and warns you again when you press Add or Enroll.
+Class Clash has one purpose: to warn students when a class shown on their registration page overlaps the schedule they saved in the extension.
 
-- Works from the class times written on the page, so it isn't tied to one school
-- Checks lectures, discussions and labs
-- Keeps a separate schedule for each term
-- Imports weekly events from a calendar file
-- Only warns you. It never enrolls, drops or blocks anything
+**activeTab justification**
 
-Your schedule stays in your browser. There's no account and no tracking.
+When the student clicks the extension or its right-click option, activeTab lets it read the class days and times on the page they're viewing. It uses them to find conflicts and to add classes the student picks. It has no access to the page until the student acts.
 
-**Category:** Education
-**Language:** English
-**Icon:** `extension/icons/128.png`
-**Screenshots:** the four `store/screenshot-*.png` files, in order
-**Small promo tile:** `store/promo-440x280.png`
+**contextMenus justification**
 
-## Privacy tab
-**Single purpose:** Warn students when a class on their registration page overlaps their saved schedule.
+Adds one right-click option, "Check selected class times". Students use it to check a class time they've highlighted on pages the extension can't read by itself.
 
-**Permission reasons**
-- storage: Saves the student's schedule in their browser.
-- activeTab: Reads class times on the current page when the student clicks the extension.
-- scripting: Runs the checker and shows warnings on the page.
-- contextMenus: Adds "Check selected class times" to the right-click menu.
-- Host permissions (optional): Registration sites differ by school, so the student chooses which sites are checked automatically. None are on by default.
+**scripting justification**
+
+Runs the extension's own packaged scripts on the page to find class times and show conflict warnings beside them. It runs only when the student clicks the extension or on sites where they turned on automatic checking.
+
+**storage justification**
+
+Saves the classes, backup plans, weekly commitments and terms the student enters, so they can be compared with class times later. Everything stays in the student's browser.
+
+**Host permission justification (only if asked)**
+
+Every school uses a different registration site, so the extension can't list them ahead of time. Access is optional and off by default. The student grants it one site at a time by turning on "Check this site automatically", and can turn it off the same way.
+
+**Privacy policy link**
+
+https://nathangong-coder.github.io/bruin-degree-planner/class-clash-privacy.html
 
 **Remote code:** No.
 
-**Data use:** The extension handles website content (class times) and the schedule a student types in. Both stay on the device. Check these against the form's own wording before you certify them.
+**Data usage:** Website content. Read the certifications before ticking them.
 
-**Privacy policy:** https://nathangong-coder.github.io/bruin-degree-planner/class-clash-privacy.html
+## Store listing tab
+
+**Description**
+
+```
+Class Clash warns you before you register for a class that overlaps your schedule.
+
+Add the classes you're registered for, your current plan, your backup plans, and anything outside class, like clubs or work. On your school's registration page, Class Clash marks the sections that conflict and warns you again when you press Add or Enroll.
+
+WHAT IT DOES
+• Checks lectures, discussions and labs
+• Compares against your registered classes, current plan and backup plans
+• Includes clubs, jobs and practice, typed in or imported from a calendar file
+• Keeps a separate schedule for each term
+• Lets you select any class time on a page and right-click to check it
+
+HOW TO START
+1. Open your schedule on your school's site and click Class Clash.
+2. Choose "Add classes from this page", or type one in, like MATH 32B MWF 9:00-9:50 AM.
+3. On your registration page, turn on "Check this site automatically".
+
+GOOD TO KNOW
+• It only warns you. It never enrolls you, drops a class or blocks a button.
+• It reads class times written as text, so it isn't tied to one school. It can't read calendar grids that don't write out the times.
+• It doesn't check exam times or travel time between classes.
+
+PRIVACY
+Your schedule stays in your browser. There's no account, no ads and no tracking.
+
+Class Clash is a student project and isn't affiliated with any university.
+```
+
+**Category:** Education
+
+**Language:** English
+
+**Images:** the four `store/screenshot-*.png` files in order, and `store/promo-440x280.png`
