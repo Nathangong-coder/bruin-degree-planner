@@ -1,53 +1,77 @@
-const C = globalThis.ClashCore, $ = i => document.getElementById(i), KEY = "clash", FILES = ["core.js", "scan.js", "content.js"];
+const C = globalThis.ClashCore, $ = i => document.getElementById(i), KEY = "clash", FILES = ["core.js", "scan.js", "ucla.js", "content.js"];
 let S, tab, origin = "", found = [];
 const term = () => S.terms.find(t => t.id === S.active) || S.terms[0];
 const save = async () => { await chrome.storage.local.set({ [KEY]: S }); draw(); };
 const make = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-const times = c => c.meetings.map(C.describe).join(", ");
+const times = c => c.meetings.map(C.describe).join(", ") || "No set time";
+const EMPTY = { registered: "Open your MyUCLA Class Planner and these fill in by themselves. At other schools, use Add classes from this page.", busy: "Add clubs, work or practice below, so classes that overlap them get marked.", plan: "Classes in your planner that you haven't enrolled in show here.", backup: "Nothing yet." };
 
 function draw() {
   $("term").replaceChildren(...S.terms.map(t => make("option", { value: t.id, textContent: t.name, selected: t.id === S.active })));
   $("tdel").hidden = S.terms.length < 2;
   $("lists").replaceChildren(...term().lists.map(l => {
     const on = make("input", { type: "checkbox", checked: !l.off, onchange: e => { l.off = !e.target.checked; save(); } });
-    const head = make("div", { className: "row sp" }, make("label", { className: "row" }, on, make("h2", { textContent: l.name })));
+    const head = make("div", { className: "row sp" }, make("label", { className: "row", title: "Untick to stop checking against this list" }, on, make("h2", { textContent: l.name })));
     if (l.kind === "backup" && term().lists.filter(x => x.kind === "backup").length > 1) head.append(make("button", { className: "x", textContent: "Remove plan", onclick: () => { term().lists = term().lists.filter(x => x !== l); save(); } }));
-    const ul = make("ul", {}, ...l.classes.map(c => make("li", {}, make("div", {}, make("b", { textContent: c.name }), make("span", { className: "mut", textContent: times(c) })),
-      make("button", { className: "x", textContent: "Remove", ariaLabel: `Remove ${c.name}`, onclick: () => { l.classes = l.classes.filter(x => x !== c); save(); } }))));
-    return make("section", {}, head, l.classes.length ? ul : make("p", { className: "mut", textContent: "No classes yet." }));
+    // A lecture and its discussion belong together, so sections of one course share a row.
+    const groups = new Map();
+    for (const c of l.classes) { const k = c.course ? "c:" + c.course : c.id; groups.set(k, [...(groups.get(k) || []), c]); }
+    const ul = make("ul", {}, ...[...groups.values()].map(g => {
+      const name = g[0].course || g[0].name, title = make("div", {}, make("b", { textContent: name }));
+      if (g.some(c => c.status === "waitlisted")) title.append(" ", make("span", { className: "wait", textContent: "Waitlisted" }));
+      return make("li", { className: "cls" }, title, ...g.map(c => make("div", { className: "m" }, ...(c.section ? [make("i", { textContent: c.section })] : []), make("span", { textContent: times(c) }))),
+        make("button", { className: "x", textContent: "Remove", ariaLabel: `Remove ${name}`, onclick: () => {
+          const ids = new Set(g.map(c => c.id)); l.classes = l.classes.filter(x => !ids.has(x.id));
+          const read = g.filter(c => c.src === "ucla").map(c => c.id); if (read.length) term().skip = [...new Set([...(term().skip || []), ...read])]; // stays gone until "Check again"
+          save();
+        } }));
+    }));
+    return make("section", {}, head, l.classes.length ? ul : make("p", { className: "mut none", textContent: EMPTY[l.kind] }));
   }));
   for (const id of ["ito", "ato"]) { const v = $(id).value; $(id).replaceChildren(...term().lists.map(l => make("option", { value: l.id, textContent: l.name }))); if (term().lists.some(l => l.id === v)) $(id).value = v; }
 }
-function put(listId, name, meetings) {
+function put(listId, name, meetings, extra = {}) {
   const l = term().lists.find(x => x.id === listId) || term().lists[0];
   if (l.classes.some(c => c.name === name && times(c) === times({ meetings }))) return;
-  l.classes.push({ id: C.uid(), name, meetings: meetings.map(({ days, s, e }) => ({ days, s, e })) });
+  l.classes.push({ id: C.uid(), name, ...extra, meetings: meetings.map(({ days, s, e }) => ({ days, s, e })) });
 }
 
 async function inject() { await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: FILES }); }
-async function inPage(func) { await inject(); return (await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func })).flatMap(r => r.result ?? []); }
+async function inPage(func, args = []) { await inject(); return (await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func, args })).flatMap(r => r.result ?? []); }
 const fail = () => { $("pm").textContent = "Chrome won't let extensions read this page. Add the class by hand below."; };
 
-async function look() {
-  try {
-    const n = (await inPage(async () => { await new Promise(r => setTimeout(r, 150)); return [globalThis.ClashPage.run() || 0]; })).reduce((a, b) => a + b, 0);
-    $("pm").textContent = n ? "" : "No conflicts found on this page.";
-    if (n) $("pm").append(make("span", { className: "bad", textContent: `${n} ${n === 1 ? "section conflicts" : "sections conflict"} with your schedule. They're marked on the page.` }));
-  } catch { fail(); }
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+async function look(reset = false) {
+  let all;
+  try { all = await inPage(r => globalThis.ClashPage.info(r), [reset]); } catch { return fail(); }
+  S = C.upgrade((await chrome.storage.local.get(KEY))[KEY] || S); draw(); // the page may have just filled in your classes
+  const n = all.reduce((a, x) => a + x.n, 0), page = all.find(x => x.planner), lost = all.find(x => x.unread), p = page?.planner, term = (page || all[0])?.term;
+  const saved = S.terms.some(t => t.lists.some(l => l.classes.length)), other = all.length && all.every(x => !x.checked);
+  const read = p ? [p.enrolled && `${p.enrolled} enrolled`, p.waitlisted && `${p.waitlisted} waitlisted`, p.planned && `${p.planned} planned`].filter(Boolean).join(", ") : "";
+  $("pm").textContent = (p ? `Read ${count(p.enrolled + p.waitlisted + p.planned, "section", "sections")} from your planner: ${read}. ` : "")
+    + (lost ? "This looks like your Class Planner, but Staggr couldn't read the classes on it. Copy a report and send it in, so it can be fixed. The report lists the classes on this page." : n ? `${count(n, "section conflicts", "sections conflict")}. ${n === 1 ? "It's" : "They're"} marked on the page.`
+    : other ? `Nothing saved for ${term} yet, so there's nothing to check.` : !saved ? "Nothing to check against yet." : "No conflicts found on this page.");
+  $("rep").hidden = !lost; $("rep").onclick = async () => { await navigator.clipboard.writeText(`Staggr ${C.V} planner report\n${lost.unread}`); $("rep").textContent = "Copied"; };
+  $("hits").replaceChildren(...all.flatMap(x => x.hits).map(h => make("li", {}, make("b", { textContent: h.name }), ...h.lines.map(l => make("span", { textContent: `Overlaps ${l}` })))));
 }
 
-$("now").onclick = look;
+$("now").onclick = () => look(true);
 $("imp").onclick = async () => {
   try {
-    found = await inPage(() => globalThis.ClashScan.scan().slice(0, 150).map(r => ({ name: [r.course, globalThis.ClashScan.sectionFor(r.el)].filter(Boolean).join(" ") || "Class", meetings: r.meetings.map(({ days, s, e }) => ({ days, s, e })) })));
+    found = await inPage(() => {
+      const min = m => m.map(({ days, s, e }) => ({ days, s, e })), U = globalThis.ClashUCLA.read();
+      if (U?.sections.length) return U.sections.map(x => ({ name: `${x.course} ${x.section}`, course: x.course, section: x.section, meetings: min(x.meetings), mine: !!x.status }));
+      return globalThis.ClashScan.scan().slice(0, 150).map(r => ({ name: [r.course, globalThis.ClashScan.sectionFor(r.el)].filter(Boolean).join(" ") || "Class", meetings: min(r.meetings) }));
+    });
   } catch { return fail(); }
   const seen = new Set(); found = found.filter(f => { const k = f.name + times(f); return !seen.has(k) && seen.add(k); });
   $("ib").hidden = !found.length;
   $("pm").textContent = found.length ? "Tick your classes and fix any names." : "I couldn't find class times here. Open your schedule in list view, or add classes by hand below.";
-  $("il").replaceChildren(...found.map((f, i) => make("li", {}, make("input", { type: "checkbox", id: "c" + i, checked: found.length <= 12, ariaLabel: `Add ${f.name}` }), make("div", { className: "grow" }, make("input", { type: "text", id: "n" + i, value: f.name, ariaLabel: "Name" }), make("span", { className: "mut", textContent: times(f) })))));
+  $("hits").replaceChildren();
+  $("il").replaceChildren(...found.map((f, i) => make("li", {}, make("input", { type: "checkbox", id: "c" + i, checked: f.mine ?? found.length <= 12, ariaLabel: `Add ${f.name}` }), make("div", { className: "grow" }, make("input", { type: "text", id: "n" + i, value: f.name, ariaLabel: "Name" }), make("span", { className: "mut", textContent: times(f) })))));
 };
 $("iadd").onclick = async () => {
-  found.forEach((f, i) => { if ($("c" + i).checked) put($("ito").value, $("n" + i).value.trim() || "Class", f.meetings); });
+  found.forEach((f, i) => { if ($("c" + i).checked) { const n = $("n" + i).value.trim() || "Class"; put($("ito").value, n, f.meetings, f.course && n === f.name ? { course: f.course, section: f.section } : {}); } });
   $("ib").hidden = true; await save(); look();
 };
 $("af").onsubmit = async e => {
@@ -70,7 +94,7 @@ $("bnew").onclick = () => { const k = term().lists.filter(l => l.kind === "backu
 const full = new URLSearchParams(location.search).has("cal");
 let evs = [];
 $("cal").onclick = () => full ? $("cf").click() : chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?cal=1") });
-if (full) { document.documentElement.classList.add("tab"); $("cb").hidden = false; $("cal").hidden = true; }
+if (full) { document.documentElement.classList.add("tab"); $("cb").hidden = false; $("cal").hidden = true; $("dcal").open = true; }
 $("cf").onchange = async () => {
   const f = $("cf").files[0]; if (!f) return;
   evs = C.weekly(await f.text()).slice(0, 80);
@@ -82,8 +106,8 @@ $("ca").onclick = async () => { const l = term().lists.find(x => x.kind === "bus
 let armed = 0; $("tdel").onclick = () => { if (Date.now() - armed > 5000) { armed = Date.now(); $("tdel").textContent = "Delete for good?"; setTimeout(() => $("tdel").textContent = "Delete this term", 5000); return; } armed = 0; S.terms = S.terms.filter(t => t.id !== S.active); S.active = S.terms[0].id; save(); };
 
 (async () => {
-  S = (await chrome.storage.local.get(KEY))[KEY] || C.blank();
-  for (const t of S.terms) if (!t.lists.some(l => l.kind === "busy")) t.lists.splice(1, 0, { id: C.uid(), kind: "busy", name: "Clubs, work, other", classes: [] });
+  S = C.upgrade((await chrome.storage.local.get(KEY))[KEY] || C.blank());
+  chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c[KEY]?.newValue && JSON.stringify(c[KEY].newValue) !== JSON.stringify(S)) { S = C.upgrade(c[KEY].newValue); draw(); } });
   draw();
   const q = new URLSearchParams(location.search).get("tab"); // used by the tests
   [tab] = q ? [await chrome.tabs.get(+q)] : await chrome.tabs.query({ active: true, currentWindow: true });

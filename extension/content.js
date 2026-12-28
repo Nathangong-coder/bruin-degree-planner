@@ -1,11 +1,11 @@
 // Marks conflicting classes on the page and warns on enroll clicks. It never blocks, clicks or submits anything.
 (() => {
   if (globalThis.ClashPage) { globalThis.ClashPage.run(); return; }
-  const C = globalThis.ClashCore, P = globalThis.ClashScan, KEY = "clash";
+  const C = globalThis.ClashCore, P = globalThis.ClashScan, U = globalThis.ClashUCLA, KEY = "clash";
   const ENROLL = /\b(enrol+|register|registration|add|swap|exchange|waitlist|wait list|submit|finish|save|select)\b/i;
-  let state = null, marks = new Map(), watched = new WeakSet(), timer = 0, alive = true;
+  let state = null, last = { term: "", rows: [], planner: null }, marks = new Map(), watched = new WeakSet(), timer = 0, alive = true;
   const COLOR = { registered: ["#b3261e", "#fff"], busy: ["#d9d3ea", "#2b2147"], plan: ["#ffd9a8", "#4a2500"], backup: ["#e3e7ea", "#22303a"] };
-  const HEAD = { registered: "Clashes with a registered class", busy: "Clashes with something outside class", plan: "Clashes with your plan", backup: "Clashes with a backup plan" };
+  const HEAD = { registered: "Clashes with a current class", busy: "Clashes with something outside class", plan: "Clashes with a planned class", backup: "Clashes with a backup plan" };
 
   function box(css) {
     const h = document.createElement("staggr-mark"), s = h.attachShadow({ mode: "open" });
@@ -24,10 +24,24 @@
 
   function scan() {
     if (!state || !document.body) return [];
-    return P.scan().map(r => ({ ...r, hits: C.check(r.meetings, r.course, state) }));
+    const page = U.read(), name = page ? page.term : U.term(), term = C.termFor(state, name);
+    last = { term: name, planner: page, rows: [] };
+    // On the planner, a class you already have shouldn't be marked because of one you're only considering.
+    last.rows = page?.sections.length
+      ? page.sections.map(r => ({ ...r, hits: C.check(r.meetings, r.course, state, term).filter(h => !r.status || /registered|busy/.test(h.list.kind)) }))
+      : P.scan().map(r => ({ ...r, hits: C.check(r.meetings, r.course, state, term) }));
+    return last.rows;
   }
-  function run() {
+  // Keep "Current classes" the same as the planner. Writing it triggers another run, which then finds nothing to change.
+  function sync(reset) {
+    const r = C.sync(state, U.read(), reset);
+    if (!r.changed) return;
+    state = r.state;
+    try { chrome.storage.local.set({ [KEY]: state })?.catch?.(() => {}); } catch { stop(); }
+  }
+  function run(reset = false) {
     if (!alive || !state) return;
+    sync(reset === true);
     const rows = scan(), keep = new Set();
     let n = 0;
     for (const r of rows) {
@@ -94,7 +108,7 @@
       const t = P.textOf(n, 2000); if (t.length > 1800) return [];
       const meetings = C.parseMeetings(t);
       if (meetings.length > 4) return []; // that's a whole list, not one class
-      if (meetings.length) { const course = P.courseFor(n); return [{ meetings, course, hits: C.check(meetings, course, state) }]; }
+      if (meetings.length) { const course = P.courseFor(n); return [{ meetings, course, hits: C.check(meetings, course, state, C.termFor(state, last.term)) }]; }
     }
     return [];
   }
@@ -121,8 +135,18 @@
     state ? go() : load().then(go);
   }
 
-  const load = () => chrome.storage.local.get(KEY).then(r => { state = r[KEY] || C.blank(); });
-  chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c[KEY]) { state = c[KEY].newValue || C.blank(); run(); } });
-  globalThis.ClashPage = { run, checkText };
-  load().then(run);
+  // What the popup shows about this page.
+  function info(reset) {
+    const n = run(reset) || 0, p = last.planner?.sections || [], count = s => p.filter(x => x.status === s).length;
+    return { n, term: last.term, checked: !!state && !!C.termFor(state, last.term), found: last.rows.length,
+      planner: p.length ? { enrolled: count("enrolled"), waitlisted: count("waitlisted"), planned: count("") } : null,
+      unread: !p.length && U.isPlanner() ? U.report() : "",
+      hits: last.rows.filter(r => r.hits.length).slice(0, 30).map(r => ({ name: [r.course, r.section || P.sectionFor(r.el)].filter(Boolean).join(" ") || "A class", lines: r.hits.slice(0, 4).map(C.line) })) };
+  }
+
+  const load = () => chrome.storage.local.get(KEY).then(r => { state = C.upgrade(r[KEY] || C.blank()); });
+  chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c[KEY]) { state = C.upgrade(c[KEY].newValue || C.blank()); run(); } });
+  const ready = load();
+  globalThis.ClashPage = { run, checkText, info: reset => ready.then(() => info(reset)) };
+  ready.then(run);
 })();

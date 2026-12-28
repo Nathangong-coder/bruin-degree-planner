@@ -55,7 +55,14 @@
   function courseFor(el) {
     let n = el;
     for (let i = 0; n && n.nodeType === 1 && i < 9; i++, n = up(n)) {
-      if (i < 4) { const t = textOf(n, 900); if (t.length <= 800) { const c = C.courseIn(t); if (c) return c; } }
+      if (i < 4) {
+        const t = textOf(n, 900);
+        if (t.length <= 800) {
+          // Rooms come after the time ("Mathematical Sciences 5137"), so there only a code in capitals counts.
+          const m = C.parseMeetings(t)[0], c = m ? C.courseIn(t.slice(0, m.index)) || C.courseIn(t.slice(m.end), true) : C.courseIn(t);
+          if (c) return c;
+        }
+      }
       let p = n.previousElementSibling;
       for (let k = 0; p && k < 40; k++, p = p.previousElementSibling) {
         const t = textOf(p, 500), c = C.courseIn(t.slice(0, 300));
@@ -89,5 +96,5 @@
     }
     return "";
   }
-  globalThis.ClashScan = { scan, textOf, rowFor, courseFor, sectionFor, shadows, up };
+  globalThis.ClashScan = { SKIP, scan, textOf, rowFor, courseFor, sectionFor, shadows, up };
 })();

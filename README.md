@@ -14,13 +14,21 @@ Two student tools. Neither is affiliated with UCLA or any other school.
 
 - **Record:** drop in a DARS audit or transcript (PDF, saved page or text), or type classes in.
 - **Degree:** Economics, Business Economics, Applied Math and Math/Economics are built in. For other UCLA majors, use a what-if audit. For any other school, paste the requirements.
-- **Order:** classes are ranked by what waits on them, then by how fixed the requirement is.
+- **One page:** the Plan page shows every quarter at the top, and the one you open below it with its classes, sections and week. Colors show what to take first.
+- **Sections:** for the quarter being enrolled, "Suggest sections" picks a lecture and its discussion or lab for each class, for both First choice and Backup. It avoids clashes, clubs, full sections and hours you rule out. Change any pick from its menu, or tick "I'm enrolled in this" to keep it fixed.
 - **Life outside class:** add clubs and work, or import weekly events from Google Calendar's export.
 - **Programs:** adds to-dos and known classes for things like the value investing program.
 
 Files are read in the browser and never uploaded. Plans stay in the browser. Copy the plan code under Profile to back one up. DARS and your counselor have the final word.
 
 Plain HTML, CSS and JavaScript with no build step. Run it with `python3 -m http.server -d docs`.
+
+**Section times and seats** come from UCLA's public Schedule of Classes, saved in `docs/sections.js`. Seats are only as fresh as that file, and the page shows its date. To refresh it, or load the next quarter:
+
+```
+node tools/sections.mjs 27W              # the usual classes
+node tools/sections.mjs 27W "MATH 32B"   # only these
+```
 
 **Professor notes** are encrypted in `docs/locked.js` and need a passcode. The readable copy stays in `private/`, which git ignores. To change the passcode or the notes, edit `private/professors.js` and run:
 
@@ -38,11 +46,14 @@ PASSCODE="a long new passcode" node tools/lock.mjs
 3. Click "Load unpacked" and choose the `extension` folder.
 
 **Use it**
-1. Open your schedule at your school's site, click the extension, then "Add classes from this page". You can also type one in, like `MATH 32B MWF 9:00-9:50 AM`.
-2. Put each class under Registered, Current plan or a Backup plan. Add clubs and work too, by hand or from a calendar file.
+1. **At UCLA:** open your MyUCLA Class Planner and click the extension. Enrolled and waitlisted classes go under Current classes, and the rest of your planner under Planned classes. Tick "Check this site automatically" to keep them up to date.
+   **Anywhere else:** open your schedule, click the extension, then "Add classes from this page". You can also type one in, like `MATH 32B MWF 9:00-9:50 AM`.
+2. Add Backup plans if you want them. Add clubs and work too, by hand or from a calendar file.
 3. On your registration site, tick "Check this site automatically". Conflicting classes get marked, and you get a warning when you tick one or press Add or Enroll.
 
-If a page can't be read, select the days and times, right-click, and choose "Check selected class times".
+If the planner can't be read, the popup offers "Copy a report", which describes what it saw so the reader can be fixed.
+
+If another page can't be read, select the days and times, right-click, and choose "Check selected class times".
 
 **What it won't do**
 - It never enrolls, drops, clicks or blocks anything.
@@ -62,6 +73,10 @@ PDF reading uses [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), inclu
 ```
 node tests/core.test.js
 node tests/parse.test.js
+node tests/pick.test.js
 python3 tests/browser_test.py   # needs playwright and Chrome for Testing
+python3 tests/planner_test.py   # reads a made-up MyUCLA planner page
 python3 tests/site_test.py
 ```
+
+`.claude/skills` holds the design skills used on this project: jack-design, impeccable and frontend-design.
