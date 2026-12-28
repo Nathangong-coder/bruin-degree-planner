@@ -28,7 +28,7 @@ Runs the extension's own packaged scripts on the page to find class times and sh
 
 **storage justification**
 
-Saves the classes, backup plans, weekly commitments and terms the student enters or the extension reads from their class planner, so they can be compared with class times later. Everything stays in the student's browser.
+Saves the classes, backup plans, weekly commitments and terms the student enters or the extension reads from their class schedule, so they can be compared with class times later. Everything stays in the student's browser.
 
 **Host permission justification (only if asked)**
 
@@ -49,7 +49,7 @@ https://nathangong-coder.github.io/bruin-degree-planner/staggr-privacy.html
 ```
 Staggr warns you before you register for a class that overlaps your schedule.
 
-At UCLA, Staggr reads your MyUCLA Class Planner and fills in your current and planned classes. At other schools, add them from your schedule page. Then add backup plans and anything outside class, like clubs or work. On your school's registration page, Staggr marks the sections that conflict and warns you again when you press Add or Enroll.
+Open your class schedule and Staggr fills in your current, waitlisted and planned classes. It reads MyUCLA's Class Planner and is built for the registration systems many schools share, like Banner, PeopleSoft, Workday and Colleague. If it isn't sure the classes are yours, it asks first. Then add backup plans and anything outside class, like clubs or work. On your school's registration page, Staggr marks the sections that conflict and warns you again when you press Add or Enroll.
 
 WHAT IT DOES
 • Checks lectures, discussions and labs
@@ -59,8 +59,8 @@ WHAT IT DOES
 • Lets you select any class time on a page and right-click to check it
 
 HOW TO START
-1. Open your schedule on your school's site and click Staggr. MyUCLA's Class Planner fills in by itself.
-2. Anywhere else, choose "Add classes from this page", or type one in, like MATH 32B MWF 9:00-9:50 AM.
+1. Open your class schedule on your school's site, in list view if there is one, and click Staggr. Your classes fill in.
+2. If they don't, choose "Add classes from this page", or type one in, like MATH 32B MWF 9:00-9:50 AM.
 3. On your registration page, turn on "Check this site automatically".
 
 GOOD TO KNOW

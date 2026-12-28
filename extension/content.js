@@ -1,9 +1,9 @@
 // Marks conflicting classes on the page and warns on enroll clicks. It never blocks, clicks or submits anything.
 (() => {
   if (globalThis.ClashPage) { globalThis.ClashPage.run(); return; }
-  const C = globalThis.ClashCore, P = globalThis.ClashScan, U = globalThis.ClashUCLA, KEY = "clash";
+  const C = globalThis.ClashCore, P = globalThis.ClashScan, U = globalThis.ClashUCLA, A = globalThis.ClashAny, KEY = "clash";
   const ENROLL = /\b(enrol+|register|registration|add|swap|exchange|waitlist|wait list|submit|finish|save|select)\b/i;
-  let state = null, last = { term: "", rows: [], planner: null }, marks = new Map(), watched = new WeakSet(), timer = 0, alive = true;
+  let state = null, sent = "", last = { term: "", rows: [], page: null }, marks = new Map(), watched = new WeakSet(), timer = 0, alive = true;
   const COLOR = { registered: ["#b3261e", "#fff"], busy: ["#d9d3ea", "#2b2147"], plan: ["#ffd9a8", "#4a2500"], backup: ["#e3e7ea", "#22303a"] };
   const HEAD = { registered: "Clashes with a current class", busy: "Clashes with something outside class", plan: "Clashes with a planned class", backup: "Clashes with a backup plan" };
 
@@ -22,27 +22,50 @@
     s.append(b); return h;
   }
 
-  function scan() {
+  // The student's own classes on this page: MyUCLA's planner, or a schedule at any other school.
+  function own() {
+    const u = U.read(); if (u?.sections.length) return { ...u, src: "ucla", sure: true };
+    const a = A.read(); return a && { ...a, sure: a.sure || a.stated && !!state.pages?.includes(a.src) };
+  }
+  function scan(page) {
     if (!state || !document.body) return [];
-    const page = U.read(), name = page ? page.term : U.term(), term = C.termFor(state, name);
-    last = { term: name, planner: page, rows: [] };
-    // On the planner, a class you already have shouldn't be marked because of one you're only considering.
-    last.rows = page?.sections.length
-      ? page.sections.map(r => ({ ...r, hits: C.check(r.meetings, r.course, state, term).filter(h => !r.status || /registered|busy/.test(h.list.kind)) }))
-      : P.scan().map(r => ({ ...r, hits: C.check(r.meetings, r.course, state, term) }));
+    const name = page?.term || A.term(), mine = page?.sections || [];
+    last = { term: name, page, rows: [] };
+    // Your own class shouldn't be marked because of one you're only considering.
+    const check = r => ({ ...r, hits: C.check(r.meetings, r.course, state, C.termFor(state, r.term || name)).filter(h => !r.status || /registered|busy/.test(h.list.kind)) });
+    if (page?.src === "ucla") last.rows = mine.map(check);
+    else {
+      const gone = page?.gone || [];
+      // On your own schedule, a line of plain text with no class in it is office hours or the like.
+      const rows = P.scan().filter(r => !gone.some(s => s.els.includes(r.el)) && !(page?.sure && !mine.some(s => s.els.includes(r.el)) && !r.el.closest(P.ROW) && !C.courseIn(P.textOf(r.el)) && !P.up(r.el)?.querySelector("button,input")))
+        .map(r => { const s = mine.find(s => s.els.includes(r.el)); return s ? { ...r, course: s.course, section: s.section, status: s.status, term: s.term } : r; });
+      last.rows = rows.map(check);
+    }
     return last.rows;
   }
-  // Keep "Current classes" the same as the planner. Writing it triggers another run, which then finds nothing to change.
-  function sync(reset) {
-    const r = C.sync(state, U.read(), reset);
-    if (!r.changed) return;
-    state = r.state;
+  // Keep the saved lists the same as the page. Only when the page itself has changed, or the student asks: otherwise two
+  // open tabs, one of them out of date, would keep overwriting each other.
+  function sync(page, reset, yes) {
+    if (!page || !page.sure && !yes) return;
+    const now = JSON.stringify([page.src, page.term, page.sections, page.gone], (k, v) => k === "el" || k === "els" ? undefined : v);
+    if (now === sent && !reset && !yes) return;
+    sent = now;
+    let next = state, changed = false;
+    if (yes && page.stated && !next.pages?.includes(page.src)) { next = { ...next, pages: [...(next.pages || []), page.src] }; changed = true; } // from now on this page fills in by itself
+    if (page.src === "ucla") { const r = C.sync(next, page, reset); next = r.state; changed ||= r.changed; }
+    else for (const t of new Set([...page.sections, ...page.gone].map(x => x.term))) {
+      const of = xs => xs.filter(x => x.term === t).map(({ els, term, ...x }) => x);
+      const r = C.sync(next, { term: t, src: page.src, sections: of(page.sections), gone: of(page.gone) }, reset); next = r.state; changed ||= r.changed;
+    }
+    if (!changed) return;
+    state = next;
     try { chrome.storage.local.set({ [KEY]: state })?.catch?.(() => {}); } catch { stop(); }
   }
-  function run(reset = false) {
+  function run(reset = false, yes = false) {
     if (!alive || !state) return;
-    sync(reset === true);
-    const rows = scan(), keep = new Set();
+    const page = own(); if (page) page.sure ||= yes === true;
+    sync(page, reset === true, yes === true);
+    const rows = scan(page), keep = new Set();
     let n = 0;
     for (const r of rows) {
       if (!r.hits.length) continue;
@@ -74,7 +97,7 @@
     if (list.every(m => [...m.addedNodes, ...m.removedNodes].length && [...m.addedNodes, ...m.removedNodes].every(ours))) return;
     later();
   });
-  const later = () => { clearTimeout(timer); timer = setTimeout(run, 500); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => run(), 500); };
   function watch() {
     for (const r of [document.body, ...P.shadows(document.body)]) if (r && !watched.has(r)) {
       watched.add(r); seen.observe(r, { childList: true, subtree: true, characterData: true });
@@ -136,17 +159,18 @@
   }
 
   // What the popup shows about this page.
-  function info(reset) {
-    const n = run(reset) || 0, p = last.planner?.sections || [], count = s => p.filter(x => x.status === s).length;
+  function info(reset, yes) {
+    const n = run(reset, yes) || 0, page = last.page, p = page?.sections || [], count = s => p.filter(x => x.status === s).length;
     return { n, term: last.term, checked: !!state && !!C.termFor(state, last.term), found: last.rows.length,
-      planner: p.length ? { enrolled: count("enrolled"), waitlisted: count("waitlisted"), planned: count("") } : null,
-      unread: !p.length && U.isPlanner() ? U.report() : "",
+      planner: p.length && page.sure ? { ucla: page.src === "ucla", enrolled: count("enrolled"), waitlisted: count("waitlisted"), planned: count("") } : null,
+      ask: p.length && !page.sure ? { names: [...new Set(p.filter(x => x.status).map(x => x.course))].slice(0, 30), stated: page.stated } : null,
+      unread: p.length ? "" : U.isPlanner() ? U.report() : page?.unread ? A.report() : "",
       hits: last.rows.filter(r => r.hits.length).slice(0, 30).map(r => ({ name: [r.course, r.section || P.sectionFor(r.el)].filter(Boolean).join(" ") || "A class", lines: r.hits.slice(0, 4).map(C.line) })) };
   }
 
   const load = () => chrome.storage.local.get(KEY).then(r => { state = C.upgrade(r[KEY] || C.blank()); });
   chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c[KEY]) { state = C.upgrade(c[KEY].newValue || C.blank()); run(); } });
   const ready = load();
-  globalThis.ClashPage = { run, checkText, info: reset => ready.then(() => info(reset)) };
-  ready.then(run);
+  globalThis.ClashPage = { run, checkText, info: (reset, yes) => ready.then(() => info(reset, yes)) };
+  ready.then(() => run());
 })();
