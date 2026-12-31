@@ -53,5 +53,15 @@ const r2 = C.sync(r1.state, { ...page, term: "Spring 2027" }); assert.equal(r2.s
 T1.skip = ["ucla:COMSCI31LEC1"]; assert.deepEqual(L(C.sync(r1.state, page).state.terms[0], "registered"), ["MATH 33A Lec 1", "Choir"], "removed classes stay removed"); assert.equal(L(C.sync(r1.state, page, true).state.terms[0], "registered").length, 3);
 assert.equal(C.termFor(r1.state, "Spring 2027"), null, "another term isn't checked against this one"); assert.equal(C.termFor(C.blank(), "Spring 2027").name, "My term");
 assert.equal(C.upgrade({ terms: [{ lists: [{ name: "Registered", kind: "registered", classes: [] }] }] }).terms[0].lists[0].name, "Current classes");
+// Schedules from other schools
+{
+const read = (src, sections, term = "Spring 2027", gone = []) => ({ src, term, sections, gone }), cls = (course, section, status = "enrolled", s = 540) => ({ course, section, status, meetings: [{ days: [0, 2], s, e: s + 50 }] });
+const a1 = C.sync(C.blank(), read("page:a", [cls("MATH 1520", "001"), cls("CHEM 110", "02", "", 700)])).state, a2 = C.sync(a1, read("page:b", [cls("HIST 20", "01", "enrolled", 800)])).state;
+assert.deepEqual(L(a2.terms[0], "registered"), ["MATH 1520 001", "HIST 20 01"], "a second page adds to the first");
+const a3 = C.sync(a2, read("page:b", [cls("CHEM 110", "02", "enrolled", 700), cls("HIST 20", "01", "enrolled", 800)])).state; assert.deepEqual(L(a3.terms[0], "plan"), [], "a planned class moves once you enroll"); assert.equal(L(a3.terms[0], "registered").length, 3);
+assert.deepEqual(L(C.sync(a2, read("page:b", [], "Spring 2027", [cls("MATH 1520", "001")])).state.terms[0], "registered"), ["HIST 20 01"], "a dropped class goes away");
+const typed = C.blank(); typed.terms[0].lists[0].classes.push({ id: "x", name: "MATH 1520 Lecture", meetings: [{ days: [0, 2], s: 540, e: 590 }] }); assert.deepEqual(L(C.sync(typed, read("page:a", [cls("MATH 1520", "001")])).state.terms[0], "registered"), ["MATH 1520 001"], "the typed copy gives way");
+for (const [t, c] of [["MA 16100", "MA 16100"], ["MATH-1520-001: Calculus", "MATH 1520"], ["MoWeFr 9:00AM", ""], ["End Date 24100", ""], ["Boston, MA 02139", ""], ["MUS 101", "MUS 101"]]) assert.equal(C.courseIn(t), c, t);
+}
 assert.equal(C.V, require("../extension/manifest.json").version, "core.js and the manifest carry the same version");
 console.log(bad ? bad + " failed" : "all passed"); process.exit(bad ? 1 : 0);

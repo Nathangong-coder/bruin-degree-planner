@@ -1,9 +1,9 @@
 // Reads class meeting times out of plain text and compares them. No browser APIs in here.
 (() => {
   // A page can still hold scripts from before an update, so a new version replaces them.
-  const V = "1.3.0";
+  const V = "1.4.0";
   if (globalThis.ClashCore?.V === V) return;
-  globalThis.ClashScan = globalThis.ClashUCLA = globalThis.ClashPage = undefined;
+  globalThis.ClashScan = globalThis.ClashUCLA = globalThis.ClashAny = globalThis.ClashPage = undefined;
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   const WORD = "(?:Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:nesday|s)?|Thu(?:r(?:s(?:day)?)?)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)s?";
@@ -125,21 +125,22 @@
   }
 
   // "MATH 32B", "Com Sci 31", "CS-101A"
-  const COURSE = /\b([A-Z][A-Za-z&]{1,9}(?:[ .-][A-Z][A-Za-z&]{0,9}){0,2})[ -]?((?:[A-Z]{1,2})?\d{1,4}[A-Z]{0,3})\b/g;
-  const NOT = /^(Enrolled|Enrollment|Seats?|Left|Taken|Available|Remaining|Capacity|Waitlist(?:ed)?|Wait|Closed|Status|Credits?|Cr|Online|Floor|Building|Lec|Lecture|Dis|Discussion|Lab|Sem|Seminar|Sec|Section|Room|Rm|Class|Hall|Bldg|Building|Pavilion|Auditorium|Center|Tower|Library|Units?|Page|Week|Session|Full|Open|Tut|Spots?|Of|Fall|Winter|Spring|Summer|Term|CRN|(?:Mon|Tues?|Wednes|Wed|Thur?s?|Fri|Satur|Sat|Sun)(?:days?)?|Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|MWF|TR|MW|TTh|TuTh|AM|PM)$/i;
-  function courseIn(text, capsOnly = false) {
+  const COURSE = /\b([A-Z][A-Za-z&]{1,9}(?:[ .-][A-Z][A-Za-z&]{0,9}){0,2})[ -]?((?:[A-Z]{1,2})?(?:\d{3}00|\d{1,4})[A-Z]{0,3})\b/g;
+  const NOT = /^(Enrolled|Enrollment|Seats?|Left|Taken|Available|Remaining|Capacity|Waitlist(?:ed)?|Wait|Closed|Status|Credits?|Cr|Online|Floor|Building|Lec|Lecture|Dis|Discussion|Lab|Sem|Seminar|Sec|Section|Room|Rm|Class|Nbr|Number|Hours|Type|Level|Suite|Box|Show|Step|Registered|Planned|Dropped|Waiting|Campus|Hall|Bldg|Building|Pavilion|Auditorium|Center|Tower|Library|Units?|Page|Week|Session|Full|Open|Tut|Spots?|Of|Fall|Winter|Spring|Summer|Term|CRN|(?:Mon|Tues?|Wednes|Wed|Thur?s?|Fri|Satur|Sat|Sun)(?:days?)?|Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|MWF|TR|MW|TTh|(?:Mo|Tu|We|Th|Fr|Sa|Su){2,7}|AM|PM|Date|Start|End)$/i;
+  function courseAt(text, capsOnly = false) {
     // "Mathematics (MATH) 32B" style
     const p = String(text).match(/\(([A-Z][A-Z& ]{1,9})\)\s*((?:[A-Z]{1,2})?\d{1,4}[A-Z]{0,3})\b/);
-    if (p) return `${p[1]} ${p[2]}`;
+    if (p) return { name: `${p[1]} ${p[2]}`, end: p.index + p[0].length };
     const all = [...String(text).matchAll(COURSE)];
     for (const m of [...all.filter(m => m[1] === m[1].toUpperCase()), ...(capsOnly ? [] : all)]) { // MATH 32B beats Hall 39
       const words = m[1].split(/[ .-]/);
       while (words.length && NOT.test(words[0])) words.shift();
-      if (!words.length || words.some(w => NOT.test(w)) || /^(19|20)\d\d$/.test(m[2])) continue;
-      return `${words.join(" ")} ${m[2]}`;
+      if (!words.length || words.some(w => NOT.test(w)) || /^(19|20)\d\d$/.test(m[2]) || /\d{5}/.test(m[2]) && m[1] !== m[1].toUpperCase()) continue;
+      return { name: `${words.join(" ")} ${m[2]}`, end: m.index + m[0].length };
     }
-    return "";
+    return null;
   }
+  const courseIn = (text, capsOnly) => courseAt(text, capsOnly)?.name || "";
   const norm = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
 
   // Compare the meetings on a page with everything saved for the active term.
@@ -170,25 +171,34 @@
     return state.terms.find(t => norm(t.name) === norm(name)) || (isTerm(active.name) ? null : active);
   }
 
-  // Copy what a MyUCLA planner shows into the saved term. Replaces only what an earlier read put there.
+  const when = n => { const m = String(n).match(/^(\w+).*(20\d\d)$/); return m ? +m[2] * 10 + ["winter", "spring", "summer", "fall"].indexOf(m[1].toLowerCase()) : 0; };
+  // Copy the classes a schedule page shows into the saved term. Replaces only what an earlier read of that page put there.
   function sync(state, page, reset = false) {
-    if (!page?.sections.length) return { state, changed: false };
+    if (!page?.sections.length && !page?.gone?.length) return { state, changed: false };
+    const src = page.src || "ucla", idOf = x => (src === "ucla" ? "ucla:" : "read:") + norm(x.course + x.section);
     const next = JSON.parse(JSON.stringify(state));
     let term = termFor(next, page.term);
     let moved = false; // a student can still look at another term while the planner is open
+    const was = next.terms.find(t => t.id === next.active);
+    if (!term && !page.sections.length) return { state, changed: false };
     if (!term) { term = newTerm(page.term); next.terms.push(term); moved = true; }
     else if (page.term && !isTerm(term.name)) { term.name = page.term; moved = true; }
     if (reset) delete term.skip;
     const skip = new Set(term.skip || []);
+    const seen = new Set([...page.sections, ...(page.gone || [])].map(idOf));
     for (const [kind, mine] of [["registered", x => x.status], ["plan", x => !x.status]]) {
       const list = term.lists.find(l => l.kind === kind); if (!list) continue;
-      const fresh = page.sections.filter(mine).map(x => ({ id: "ucla:" + norm(x.course + x.section), src: "ucla", name: `${x.course} ${x.section}`, course: x.course, section: x.section, ...(x.status ? { status: x.status } : {}), meetings: x.meetings })).filter(x => !skip.has(x.id));
+      const fresh = page.sections.filter(mine).map(x => ({ id: idOf(x), src, name: `${x.course} ${x.section}`.trim(), course: x.course, section: x.section, ...(x.status ? { status: x.status } : {}), meetings: x.meetings })).filter(x => !skip.has(x.id));
       const names = new Set(fresh.map(x => norm(x.name)));
-      const now = [...fresh, ...list.classes.filter(c => c.src !== "ucla" && !names.has(norm(c.name)))];
+      // The same class typed in by hand gives way to the one read from the page.
+      const twin = c => fresh.some(x => norm(courseIn(c.name) || c.name) === norm(x.course) && x.meetings.length && x.meetings.length === c.meetings.length && x.meetings.every((m, i) => same(m, c.meetings[i])));
+      // Keep the order steady, so two open pages don't keep reshuffling each other's classes.
+      const had = list.classes.filter(c => c.src).map(c => { const x = fresh.find(x => x.id === c.id); return x ? JSON.stringify({ ...x, src: c.src }) === JSON.stringify(c) ? c : x : (c.src !== src || !page.sections.length) && !seen.has(c.id) ? c : null; }).filter(Boolean);
+      const now = [...had, ...fresh.filter(x => !had.some(c => c.id === x.id)), ...list.classes.filter(c => !c.src && !names.has(norm(c.name)) && !twin(c))];
       if (JSON.stringify(now) !== JSON.stringify(list.classes)) moved = true;
       list.classes = now;
     }
-    if (moved) next.active = term.id;
+    if (moved && !(when(term.name) && when(term.name) < when(was?.name) && was.lists.some(l => l.classes.length))) next.active = term.id; // looking up an old term doesn't switch to it
     return { state: next, changed: JSON.stringify(next) !== JSON.stringify(state) };
   }
 
@@ -238,5 +248,5 @@
     return out;
   }
 
-  globalThis.ClashCore = { V, weekly, DAYS, parseMeetings, parseDays, parseRange, overlap, describe, courseIn, check, line, norm, termFor, sync, upgrade, newTerm, blank, uid, HAS_TIME, HAS_CLOCK, fmt };
+  globalThis.ClashCore = { V, weekly, DAYS, parseMeetings, parseDays, parseRange, overlap, describe, courseIn, courseAt, NOT, check, line, norm, termFor, sync, upgrade, newTerm, blank, uid, HAS_TIME, HAS_CLOCK, fmt };
 })();

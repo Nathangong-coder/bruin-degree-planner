@@ -39,6 +39,9 @@ try:
                 m.goto('http://localhost:8767/planner.html?drop=1'); time.sleep(1.8); ok('a dropped class leaves the list', not any('PHYSICS' in x for x in saved()[0]['registered']))
                 m.goto('http://localhost:8767/planner.html?term=Fall%202027'); time.sleep(1.8); ok('another term is kept apart', saved()[1:] == ('Fall 2027', 2))
             m.close()
+        # Two planner tabs, one opened before a class was dropped, must settle instead of overwriting each other forever.
+        w.evaluate("chrome.storage.local.clear()"); time.sleep(.2); a = c.new_page(); a.goto('http://localhost:8767/planner.html'); time.sleep(1.2); b = c.new_page(); b.goto('http://localhost:8767/planner.html?drop=1'); time.sleep(1.2)
+        n = w.evaluate("async()=>{let n=0;const f=()=>n++;chrome.storage.onChanged.addListener(f);await new Promise(r=>setTimeout(r,1500));chrome.storage.onChanged.removeListener(f);return n}"); ok(f'two open planner tabs settle: {n} writes', n == 0); ok('the newer tab wins', not any('PHYSICS' in x for x in saved()[0]['registered']))
         ok('no script errors ' + str(errs), not errs); c.close()
 finally: srv.terminate()
 sys.exit(1 if bad else 0)

@@ -1,10 +1,10 @@
-const C = globalThis.ClashCore, $ = i => document.getElementById(i), KEY = "clash", FILES = ["core.js", "scan.js", "ucla.js", "content.js"];
+const C = globalThis.ClashCore, $ = i => document.getElementById(i), KEY = "clash", FILES = ["core.js", "scan.js", "ucla.js", "any.js", "content.js"];
 let S, tab, origin = "", found = [];
 const term = () => S.terms.find(t => t.id === S.active) || S.terms[0];
 const save = async () => { await chrome.storage.local.set({ [KEY]: S }); draw(); };
 const make = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const times = c => c.meetings.map(C.describe).join(", ") || "No set time";
-const EMPTY = { registered: "Open your MyUCLA Class Planner and these fill in by themselves. At other schools, use Add classes from this page.", busy: "Add clubs, work or practice below, so classes that overlap them get marked.", plan: "Classes in your planner that you haven't enrolled in show here.", backup: "Nothing yet." };
+const EMPTY = { registered: "Open your class schedule on your school's site and these fill in by themselves. If they don't, use Add classes from this page.", busy: "Add clubs, work or practice below, so classes that overlap them get marked.", plan: "Classes you've planned but not enrolled in show here.", backup: "Nothing yet." };
 
 function draw() {
   $("term").replaceChildren(...S.terms.map(t => make("option", { value: t.id, textContent: t.name, selected: t.id === S.active })));
@@ -22,7 +22,7 @@ function draw() {
       return make("li", { className: "cls" }, title, ...g.map(c => make("div", { className: "m" }, ...(c.section ? [make("i", { textContent: c.section })] : []), make("span", { textContent: times(c) }))),
         make("button", { className: "x", textContent: "Remove", ariaLabel: `Remove ${name}`, onclick: () => {
           const ids = new Set(g.map(c => c.id)); l.classes = l.classes.filter(x => !ids.has(x.id));
-          const read = g.filter(c => c.src === "ucla").map(c => c.id); if (read.length) term().skip = [...new Set([...(term().skip || []), ...read])]; // stays gone until "Check again"
+          const read = g.filter(c => c.src).map(c => c.id); if (read.length) term().skip = [...new Set([...(term().skip || []), ...read])]; // stays gone until "Check again"
           save();
         } }));
     }));
@@ -41,17 +41,19 @@ async function inPage(func, args = []) { await inject(); return (await chrome.sc
 const fail = () => { $("pm").textContent = "Chrome won't let extensions read this page. Add the class by hand below."; };
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-async function look(reset = false) {
+async function look(reset = false, yes = false) {
   let all;
-  try { all = await inPage(r => globalThis.ClashPage.info(r), [reset]); } catch { return fail(); }
+  try { all = await inPage((r, y) => globalThis.ClashPage.info(r, y), [reset, yes]); } catch { return fail(); }
   S = C.upgrade((await chrome.storage.local.get(KEY))[KEY] || S); draw(); // the page may have just filled in your classes
-  const n = all.reduce((a, x) => a + x.n, 0), page = all.find(x => x.planner), lost = all.find(x => x.unread), p = page?.planner, term = (page || all[0])?.term;
+  const n = all.reduce((a, x) => a + x.n, 0), page = all.find(x => x.planner), asks = page ? null : all.find(x => x.ask)?.ask, lost = page || asks ? null : all.find(x => x.unread), p = page?.planner, term = (page || all[0])?.term;
   const saved = S.terms.some(t => t.lists.some(l => l.classes.length)), other = all.length && all.every(x => !x.checked);
   const read = p ? [p.enrolled && `${p.enrolled} enrolled`, p.waitlisted && `${p.waitlisted} waitlisted`, p.planned && `${p.planned} planned`].filter(Boolean).join(", ") : "";
-  $("pm").textContent = (p ? `Read ${count(p.enrolled + p.waitlisted + p.planned, "section", "sections")} from your planner: ${read}. ` : "")
-    + (lost ? "This looks like your Class Planner, but Staggr couldn't read the classes on it. Copy a report and send it in, so it can be fixed. The report lists the classes on this page." : n ? `${count(n, "section conflicts", "sections conflict")}. ${n === 1 ? "It's" : "They're"} marked on the page.`
+  $("pm").textContent = (p ? `Read ${count(p.enrolled + p.waitlisted + p.planned, "section", "sections")} from ${p.ucla ? "your planner" : "this page"}: ${read}. ` : "")
+    + (asks ? `Are these your classes? ${asks.names.join(", ")}.${asks.stated ? " Add them once and this page keeps them up to date." : ""} `
+    : lost ? "This looks like your class schedule, but Staggr couldn't read it. Try a list view if there is one. Otherwise copy a report and send it in, so it can be fixed. Read it first: it's text from this page, so it could include your name." : n ? `${count(n, "section conflicts", "sections conflict")}. ${n === 1 ? "It's" : "They're"} marked on the page.`
     : other ? `Nothing saved for ${term} yet, so there's nothing to check.` : !saved ? "Nothing to check against yet." : "No conflicts found on this page.");
-  $("rep").hidden = !lost; $("rep").onclick = async () => { await navigator.clipboard.writeText(`Staggr ${C.V} planner report\n${lost.unread}`); $("rep").textContent = "Copied"; };
+  $("ask").hidden = !asks; $("yes").onclick = () => look(false, true);
+  $("rep").hidden = !lost; $("rep").onclick = async () => { await navigator.clipboard.writeText(`Staggr ${C.V} schedule report\n${lost.unread}`); $("rep").textContent = "Copied"; };
   $("hits").replaceChildren(...all.flatMap(x => x.hits).map(h => make("li", {}, make("b", { textContent: h.name }), ...h.lines.map(l => make("span", { textContent: `Overlaps ${l}` })))));
 }
 
@@ -61,6 +63,8 @@ $("imp").onclick = async () => {
     found = await inPage(() => {
       const min = m => m.map(({ days, s, e }) => ({ days, s, e })), U = globalThis.ClashUCLA.read();
       if (U?.sections.length) return U.sections.map(x => ({ name: `${x.course} ${x.section}`, course: x.course, section: x.section, meetings: min(x.meetings), mine: !!x.status }));
+      const A = globalThis.ClashAny.read();
+      if (A?.sections.length) return A.sections.filter(x => x.meetings.length).map(x => ({ name: `${x.course} ${x.section}`.trim(), course: x.course, section: x.section, meetings: min(x.meetings), mine: !!x.status }));
       return globalThis.ClashScan.scan().slice(0, 150).map(r => ({ name: [r.course, globalThis.ClashScan.sectionFor(r.el)].filter(Boolean).join(" ") || "Class", meetings: min(r.meetings) }));
     });
   } catch { return fail(); }

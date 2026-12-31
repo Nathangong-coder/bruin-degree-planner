@@ -46,12 +46,14 @@ PASSCODE="a long new passcode" node tools/lock.mjs
 3. Click "Load unpacked" and choose the `extension` folder.
 
 **Use it**
-1. **At UCLA:** open your MyUCLA Class Planner and click the extension. Enrolled and waitlisted classes go under Current classes, and the rest of your planner under Planned classes. Tick "Check this site automatically" to keep them up to date.
-   **Anywhere else:** open your schedule, click the extension, then "Add classes from this page". You can also type one in, like `MATH 32B MWF 9:00-9:50 AM`.
+1. Open your class schedule on your school's site, in list view if there is one, and click the extension. Enrolled and waitlisted classes go under Current classes, and planned ones under Planned classes. Tick "Check this site automatically" to keep them up to date.
+   If Staggr isn't sure the classes are yours, it asks first. If nothing fills in, use "Add classes from this page", or type one in, like `MATH 32B MWF 9:00-9:50 AM`.
 2. Add Backup plans if you want them. Add clubs and work too, by hand or from a calendar file.
 3. On your registration site, tick "Check this site automatically". Conflicting classes get marked, and you get a warning when you tick one or press Add or Enroll.
 
-If the planner can't be read, the popup offers "Copy a report", which describes what it saw so the reader can be fixed.
+**How it reads a schedule:** `ucla.js` reads MyUCLA's Class Planner. `any.js` reads other schools by following the text on the page: a course code, a status such as Registered or Waitlisted, then days and times. A class without a status of its own is never added without asking. It's tested on made-up pages laid out like Banner, PeopleSoft, Workday and Colleague, so a school that has changed its pages a lot may still need a fix.
+
+If a schedule can't be read, the popup offers "Copy a report". It copies the text around the class times, with emails and long numbers hidden. It can still include your name, so read it before you share it.
 
 If another page can't be read, select the days and times, right-click, and choose "Check selected class times".
 
@@ -76,6 +78,7 @@ node tests/parse.test.js
 node tests/pick.test.js
 python3 tests/browser_test.py   # needs playwright and Chrome for Testing
 python3 tests/planner_test.py   # reads a made-up MyUCLA planner page
+python3 tests/school_test.py    # schedules at other schools, and pages that must be left alone
 python3 tests/site_test.py
 ```
 

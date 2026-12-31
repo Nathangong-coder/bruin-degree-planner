@@ -1,5 +1,5 @@
 // Runs the checker only on sites the student turned on.
-const FILES = ["core.js", "scan.js", "ucla.js", "content.js"];
+const FILES = ["core.js", "scan.js", "ucla.js", "any.js", "content.js"];
 
 let queue = Promise.resolve();
 const sync = () => queue = queue.then(async () => {

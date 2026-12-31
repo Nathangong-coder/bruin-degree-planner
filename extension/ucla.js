@@ -59,22 +59,6 @@ World Arts and Cultures|WL ARTS;Yiddish|YIDDSH;Statistics and Data Science|STATS
     return all.size === 1 ? [...all][0] : "";
   }
 
-  // The page's text in reading order, remembering which node each piece came from.
-  function pieces(root) {
-    const list = []; let text = "";
-    const go = n => {
-      if (n.nodeType === 3) {
-        const t = n.data.replace(/\s+/g, " ").trim(); if (!t) return;
-        list.push({ node: n, at: text.length, t }); text += t + " "; return;
-      }
-      if (n.nodeType !== 1 && n.nodeType !== 11 || n.nodeType === 1 && P.SKIP.test(n.tagName)) return;
-      if (n.shadowRoot) n.shadowRoot.childNodes.forEach(go);
-      n.childNodes.forEach(go);
-    };
-    go(root);
-    return { list, text };
-  }
-
   const SECTION = /^(Lec|Dis|Lab|Sem|Tut|Stu|Fld|Act|Cli|Rec|Res|Rgp)[a-z]*\.?\s+(\d{1,3}[A-Z]{0,2})$/i;
   // The smallest element holding both a section's name and its time.
   function rowOf(a, b) {
@@ -87,7 +71,7 @@ World Arts and Cultures|WL ARTS;Yiddish|YIDDSH;Statistics and Data Science|STATS
 
   function read(root = document.body) {
     if (!root) return null;
-    const { list, text } = pieces(root);
+    const { list, text } = P.pieces(root);
     const heads = [...text.matchAll(/\bClass \d{1,2} ?: ?/g)].map(m => {
       const from = m.index + m[0].length, t = text.slice(from, from + 260);
       const c = t.match(/^(.{2,90}?) ((?:[A-Z]{1,2})?\d{1,3}[A-Z]{0,3}) ?[-\u2013\u2014] ?(?=[A-Za-z])/);
@@ -115,7 +99,7 @@ World Arts and Cultures|WL ARTS;Yiddish|YIDDSH;Statistics and Data Science|STATS
 
   // Shown when the planner is open but nothing could be read, so a student can report it.
   const isPlanner = () => /(^|\.)ucla\.edu$/i.test(location.hostname) && /ClassPlan|StudyList/i.test(location.pathname);
-  const report = () => { const t = pieces(document.body).text, i = t.search(/\bClass \d/); return t.slice(Math.max(0, i), Math.max(0, i) + 3000); };
+  const report = () => { const t = P.pieces(document.body).text, i = t.search(/\bClass \d/); return t.slice(Math.max(0, i), Math.max(0, i) + 3000); };
 
   globalThis.ClashUCLA = { read, term, termIn, code, isPlanner, report };
 })();
